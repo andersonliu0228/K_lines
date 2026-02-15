@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>比特幣 K 線預測系統</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Microsoft JhengHei', 'Segoe UI', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+        }
+        
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+        
+        .info-box {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 25px;
+            border-left: 5px solid #667eea;
+        }
+        
+        .info-box h3 {
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+        
+        .info-box ul {
+            margin-left: 20px;
+            line-height: 1.8;
+        }
+        
+        .button-group {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-bottom: 30px;
+        }
+        
+        button {
+            padding: 15px 40px;
+            font-size: 18px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: bold;
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        button.secondary {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+        
+        .loading {
+            text-align: center;
+            font-size: 18px;
+            color: #667eea;
+            margin: 30px 0;
+            display: none;
+        }
+        
+        .progress-container {
+            width: 80%;
+            max-width: 600px;
+            margin: 20px auto;
+            background: #f0f0f0;
+            border-radius: 25px;
+            overflow: hidden;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .progress-bar {
+            height: 40px;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            border-radius: 25px;
+            transition: width 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 16px;
+        }
+        
+        .progress-message {
+            margin-top: 15px;
+            font-size: 16px;
+            color: #667eea;
+            font-weight: 500;
+        }
+        
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .metrics-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .metric-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 25px;
+            border-radius: 15px;
+        }
+        
+        .metric-card h3 {
+            font-size: 1.5em;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+        
+        .metric-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.2);
+        }
+        
+        .metric-item:last-child {
+            border-bottom: none;
+        }
+        
+        .metric-label {
+            font-weight: 500;
+        }
+        
+        .metric-value {
+            font-weight: bold;
+            font-size: 1.1em;
+        }
+        
+        .rmse-highlight {
+            background: rgba(255,255,255,0.2);
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 10px;
+            text-align: center;
+        }
+        
+        .rmse-highlight .value {
+            font-size: 2em;
+            font-weight: bold;
+            display: block;
+            margin-top: 5px;
+        }
+        
+        .chart-section {
+            margin-top: 30px;
+        }
+        
+        .chart-title {
+            font-size: 1.8em;
+            color: #333;
+            margin-bottom: 15px;
+            padding-left: 15px;
+            border-left: 5px solid #667eea;
+        }
+        
+        .chart-image {
+            width: 100%;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+        }
+        
+        .best-model {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            padding: 20px;
+            border-radius: 15px;
+            color: white;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 1.3em;
+            font-weight: bold;
+        }
+        
+        .data-info {
+            background: #e3f2fd;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            text-align: center;
+            color: #1976d2;
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 比特幣 K 線預測系統</h1>
+        <p class="subtitle">基於深度學習的價格預測 - Window Size = 5</p>
+        
+        <div class="info-box">
+            <h3>📊 系統規格</h3>
+            <ul>
+                <li><strong>數據來源：</strong>yfinance (Yahoo Finance)</li>
+                <li><strong>數據量：</strong>10000 根 1 分 K 線</li>
+                <li><strong>訓練集：</strong>80% (約 8000 根)</li>
+                <li><strong>測試集：</strong>20% (約 2000 根)</li>
+                <li><strong>窗口大小：</strong>5 支 K 線為一個單位</li>
+                <li><strong>預測目標：</strong>後一天的價格走勢</li>
+                <li><strong>模型：</strong>LSTM、CNN、Transfer Learning（預訓練微調）</li>
+                <li><strong>部署：</strong>Host 0.0.0.0，支援 IP 訪問</li>
+            </ul>
+        </div>
+        
+        <div class="button-group">
+            <button id="predictBtn" onclick="startPrediction()">開始預測</button>
+            <button class="secondary" onclick="clearModels()">清除模型重新訓練</button>
+        </div>
+        
+        <div id="loading" class="loading">
+            <div class="spinner"></div>
+            <div class="progress-container">
+                <div class="progress-bar" id="progressBar" style="width: 0%;">0%</div>
+            </div>
+            <div class="progress-message" id="progressMessage">準備中...</div>
+        </div>
+        
+        <div id="results" style="display: none;">
+            <div id="dataInfo" class="data-info"></div>
+            <div id="bestModel"></div>
+            
+            <div class="metrics-container" id="metricsContainer"></div>
+            
+            <div class="chart-section">
+                <div class="chart-title">📈 價格預測對比圖（測試集 20%）</div>
+                <img id="comparisonChart" class="chart-image" />
+            </div>
+            
+            <div class="chart-section">
+                <div class="chart-title">📊 誤差分析圖</div>
+                <img id="errorChart" class="chart-image" />
+            </div>
+            
+            <div class="chart-section">
+                <div class="chart-title">📉 真實 K 線圖（測試集 20%）</div>
+                <img id="actualKlineChart" class="chart-image" />
+            </div>
+            
+            <div class="chart-section">
+                <div class="chart-title">🤖 LSTM 預測 K 線圖（測試集 20%）</div>
+                <img id="lstmKlineChart" class="chart-image" />
+            </div>
+            
+            <div class="chart-section">
+                <div class="chart-title">🧠 CNN 預測 K 線圖（測試集 20%）</div>
+                <img id="cnnKlineChart" class="chart-image" />
+            </div>
+            
+            <div class="chart-section">
+                <div class="chart-title">⚡ Transfer Learning 預測 K 線圖（測試集 20%）</div>
+                <img id="transferKlineChart" class="chart-image" />
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        let eventSource = null;
+        
+        async function startPrediction() {
+            const btn = document.getElementById('predictBtn');
+            const loading = document.getElementById('loading');
+            const results = document.getElementById('results');
+            
+            btn.disabled = true;
+            loading.style.display = 'block';
+            results.style.display = 'none';
+            
+            // 啟動進度監聽
+            startProgressMonitoring();
+            
+            try {
+                const response = await fetch('/api/predict');
+                const data = await response.json();
+                
+                loading.style.display = 'none';
+                stopProgressMonitoring();
+                
+                if (data.error) {
+                    alert('預測失敗：' + data.error);
+                    btn.disabled = false;
+                    return;
+                }
+                
+                // 顯示結果
+                displayResults(data);
+                results.style.display = 'block';
+                
+            } catch (error) {
+                loading.style.display = 'none';
+                stopProgressMonitoring();
+                alert('預測失敗：' + error.message);
+            }
+            
+            btn.disabled = false;
+        }
+        
+        function startProgressMonitoring() {
+            eventSource = new EventSource('/api/progress');
+            
+            eventSource.onmessage = function(event) {
+                const progress = JSON.parse(event.data);
+                updateProgressBar(progress.percent, progress.message);
+            };
+            
+            eventSource.onerror = function(error) {
+                console.error('SSE Error:', error);
+            };
+        }
+        
+        function stopProgressMonitoring() {
+            if (eventSource) {
+                eventSource.close();
+                eventSource = null;
+            }
+        }
+        
+        function updateProgressBar(percent, message) {
+            const progressBar = document.getElementById('progressBar');
+            const progressMessage = document.getElementById('progressMessage');
+            
+            progressBar.style.width = percent + '%';
+            progressBar.textContent = percent + '%';
+            progressMessage.textContent = message;
+        }
+        
+        function displayResults(data) {
+            // 顯示數據資訊
+            document.getElementById('dataInfo').innerHTML = `
+                📊 總共 ${data.data_info.total_bars} 根 1 分 K 線 | 
+                🎯 訓練集: ${data.data_info.train_bars} 根 (80%) | 
+                📈 測試集: ${data.data_info.test_bars} 根 (20%) | 
+                💰 最新價格: $${data.latest_price.toFixed(2)}
+            `;
+            
+            // 找出最佳模型
+            const models = ['lstm', 'cnn', 'transfer'];
+            const modelNames = {
+                'lstm': 'LSTM',
+                'cnn': 'CNN',
+                'transfer': 'Transfer Learning'
+            };
+            
+            let bestModel = models[0];
+            let bestRMSE = data.metrics[models[0]].rmse;
+            
+            models.forEach(model => {
+                if (data.metrics[model].rmse < bestRMSE) {
+                    bestRMSE = data.metrics[model].rmse;
+                    bestModel = model;
+                }
+            });
+            
+            // 顯示最佳模型
+            document.getElementById('bestModel').innerHTML = `
+                <div class="best-model">
+                    🏆 最佳模型：${modelNames[bestModel]} (RMSE: $${bestRMSE})
+                </div>
+            `;
+            
+            // 顯示指標卡片
+            const metricsContainer = document.getElementById('metricsContainer');
+            metricsContainer.innerHTML = '';
+            
+            models.forEach(model => {
+                const metrics = data.metrics[model];
+                const isBest = model === bestModel;
+                
+                const card = document.createElement('div');
+                card.className = 'metric-card';
+                card.innerHTML = `
+                    <h3>${isBest ? '🏆 ' : ''}${modelNames[model]} 模型</h3>
+                    <div class="metric-item">
+                        <span class="metric-label">平均絕對誤差 (MAE)</span>
+                        <span class="metric-value">$${metrics.mae}</span>
+                    </div>
+                    <div class="metric-item">
+                        <span class="metric-label">平均百分比誤差 (MAPE)</span>
+                        <span class="metric-value">${metrics.mape}%</span>
+                    </div>
+                    <div class="metric-item">
+                        <span class="metric-label">方向準確率</span>
+                        <span class="metric-value">${metrics.direction_accuracy}%</span>
+                    </div>
+                    <div class="rmse-highlight">
+                        <div class="metric-label">均方根誤差 (RMSE)</div>
+                        <span class="value">$${metrics.rmse}</span>
+                    </div>
+                `;
+                
+                metricsContainer.appendChild(card);
+            });
+            
+            // 顯示圖表
+            document.getElementById('comparisonChart').src = 'data:image/png;base64,' + data.charts.comparison;
+            document.getElementById('errorChart').src = 'data:image/png;base64,' + data.charts.error_analysis;
+            document.getElementById('actualKlineChart').src = 'data:image/png;base64,' + data.charts.actual_kline;
+            document.getElementById('lstmKlineChart').src = 'data:image/png;base64,' + data.charts.lstm_kline;
+            document.getElementById('cnnKlineChart').src = 'data:image/png;base64,' + data.charts.cnn_kline;
+            document.getElementById('transferKlineChart').src = 'data:image/png;base64,' + data.charts.transfer_kline;
+        }
+        
+        async function clearModels() {
+            if (!confirm('確定要清除模型並重新訓練嗎？')) {
+                return;
+            }
+            
+            try {
+                const response = await fetch('/api/clear_models', { method: 'POST' });
+                const data = await response.json();
+                
+                if (data.error) {
+                    alert('清除失敗：' + data.error);
+                } else {
+                    alert(data.message);
+                    location.reload();
+                }
+            } catch (error) {
+                alert('清除失敗：' + error.message);
+            }
+        }
+    </script>
+</body>
+</html>
